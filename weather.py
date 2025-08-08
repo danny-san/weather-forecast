@@ -11,20 +11,51 @@ BASE_URL = 'https://api.open-meteo.com/v1/forecast?'
 class Locator:
 
     def __init__(self):
-        self._ip = self._find_ip()
+        self._ip = self.__find_ip()
+        self._geolocation = geocoder.ip(self._ip)
 
-    def _find_ip(self):
+    def __find_ip(self):
         try:
             d = str(urlopen('http://checkip.dyndns.com/').read())
         except Exception as e:
             print(e)
             raise ConnectionError('Please check your internet connection.')
         else:
-            return re.compile(r'Address: (\d+\.\d+\.\d+\.\d+)').search(d).group(1)
+            return re.compile(
+                r'Address: (\d+\.\d+\.\d+\.\d+)'
+            ).search(d).group(1)
 
-    def _get_location(self):
-        return geocoder.ip(self._ip).city
+    def get_location(self):
+        return self._geolocation.city
+
+    def get_latitude(self):
+        return self._geolocation.latlng[0]
+
+    def get_longitude(self):
+        return self._geolocation.latlng[1]
+
+
+class Forecast:
+
+    def __init__(self, latitude, longitude):
+        self._latitude = latitude
+        self._longitude = longitude
+
+    def show_weather_today(self):
+        url = (
+            f'{BASE_URL}latitude={self._latitude}&longitude={self._longitude}'
+            '&daily=temperature_2m_max,temperature_2m_min&'
+            'timezone=auto&forecast_days=1'
+        )
+        response = requests.get(url)
+        data = response.json()
+        temp_min = data['daily']['temperature_2m_min'][0]
+        temp_max = data['daily']['temperature_2m_max'][0]
+        return temp_min, temp_max
 
 
 locator = Locator()
-print(locator._get_location())
+print(locator.get_location())
+
+forecast = Forecast(locator.get_latitude(), locator.get_longitude())
+print(forecast.show_weather_today())
